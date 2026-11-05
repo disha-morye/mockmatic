@@ -5,7 +5,7 @@ Domain: DevTools / API | Stack: Node.js, TypeScript, Fastify
 ## Progress
 - [x] M1: scaffold (TS, vitest), OpenAPI parser module (paths, methods, schemas)
 - [x] M2: route generation + example-based responses
-- [ ] M3: schema-aware faker fallbacks when examples missing
+- [x] M3: schema-aware faker fallbacks when examples missing
 - [ ] M4: simulation controls (latency ranges, error rate, per-endpoint config)
 - [ ] M5: CLI (`mockmatic serve spec.yaml --port`) with watch mode on spec changes
 - [ ] M6: request recording to fixtures (record → replay round-trip)
