@@ -12,6 +12,7 @@ import {
   EndpointSimConfig,
   applyLatency,
 } from "./simulation";
+import { recordFixture, findFixture } from "./recorder";
 
 export interface MockServerOptions {
   /** Global simulation config; disabled when omitted. */
@@ -20,6 +21,10 @@ export interface MockServerOptions {
   overrides?: EndpointSimConfig;
   /** Pre-generated responses; mainly for tests. Generated from the spec when omitted. */
   responses?: GeneratedResponse[];
+  /** Directory to record request/response fixtures into (created if missing). */
+  recordDir?: string;
+  /** Directory with recorded fixtures; a matching fixture takes precedence over generated responses. */
+  replayDir?: string;
 }
 
 /** Convert OpenAPI path templating `/x/{id}` into Fastify's `/:id` form. */
@@ -66,18 +71,64 @@ export function createMockServer(
     const candidates = byKey.get(`${method} ${route.path}`) ?? [];
     const preferred = pickResponse(candidates);
 
-    const handler = async (_req: FastifyRequest, reply: FastifyReply) => {
-      const resp = preferred ?? {
-        statusCode: "200",
-        contentType: "application/json",
-        body: {},
-        simulateMs: 0,
-        simulatedError: false,
-      };
-      const done = await applyLatency(resp as never);
-      const status = Number.parseInt(String(done.statusCode), 10) || 200;
-      const body = done.body;
-      const contentType = String(done.contentType ?? "");
+    const handler = async (req: FastifyRequest, reply: FastifyReply) => {
+      const url = new URL(req.url ?? "/", "http://localhost");
+      const pathname = url.pathname;
+      const query = url.search;
+      const reqBody = (req as unknown as { body?: unknown }).body ?? null;
+
+      let resp: {
+        statusCode: string;
+        contentType: string;
+        body: unknown;
+        simulateMs: number;
+        simulatedError: boolean;
+      } | undefined;
+
+      if (options.replayDir) {
+        const hit = findFixture(options.replayDir, req.method, pathname, query, reqBody);
+        if (hit) {
+          resp = {
+            statusCode: hit.statusCode,
+            contentType: hit.contentType,
+            body: hit.responseBody,
+            simulateMs: 0,
+            simulatedError: false,
+          };
+        }
+      }
+
+      if (!resp) {
+        const preferredOrDefault = preferred ?? {
+          statusCode: "200",
+          contentType: "application/json",
+          body: {},
+          simulateMs: 0,
+          simulatedError: false,
+        };
+        resp = (await applyLatency(preferredOrDefault as never)) as unknown as NonNullable<typeof resp>;
+      }
+
+      const status = Number.parseInt(String(resp!.statusCode), 10) || 200;
+      const body = resp!.body;
+      const contentType = String(resp!.contentType ?? "");
+
+      if (options.recordDir) {
+        try {
+          recordFixture(options.recordDir, {
+            method: req.method.toUpperCase(),
+            path: pathname,
+            query,
+            requestBody: reqBody,
+            statusCode: String(status),
+            contentType: contentType || (typeof body === "object" ? "application/json" : "text/plain"),
+            responseBody: body ?? null,
+            recordedAt: new Date().toISOString(),
+          });
+        } catch (err) {
+          console.error(`Failed to record fixture: ${(err as Error).message}`);
+        }
+      }
       if (status === 204 || body === null || body === undefined) {
         return reply.code(status).send("");
       }

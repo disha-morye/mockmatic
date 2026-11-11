@@ -12,18 +12,22 @@ interface ServeOptions {
   watch: boolean;
   simulation?: SimulationConfig;
   overrides?: EndpointSimConfig;
+  recordDir?: string;
+  replayDir?: string;
 }
 
 function printHelp(): void {
   console.log(`
 Usage:
-  node dist/cli.js serve <spec-file> [--port PORT] [--watch] [--config CONFIG] [--overrides OVERRIDES]
+  node dist/cli.js serve <spec-file> [--port PORT] [--watch] [--config CONFIG] [--overrides OVERRIDES] [--record DIR] [--replay DIR]
 
   <spec-file>   Path to OpenAPI spec file (JSON)
   --port        Port to listen on (default: 3000)
   --watch       Reload the mock server when the spec file changes
   --config      JSON file with global simulation settings
   --overrides   JSON file with per-endpoint overrides keyed by "METHOD /path"
+  --record DIR  Record request/response fixtures into DIR
+  --replay DIR  Serve recorded fixtures from DIR (takes precedence over generated responses)
 `);
 }
 
@@ -48,6 +52,10 @@ function parseArgs(argv: string[]): ServeOptions | null {
       options.simulation = JSON.parse(readFileSync(resolve(args[++i]), "utf-8"));
     } else if (arg === "--overrides" && i + 1 < args.length) {
       options.overrides = JSON.parse(readFileSync(resolve(args[++i]), "utf-8"));
+    } else if (arg === "--record" && i + 1 < args.length) {
+      options.recordDir = resolve(args[++i]);
+    } else if (arg === "--replay" && i + 1 < args.length) {
+      options.replayDir = resolve(args[++i]);
     } else if (!arg.startsWith("-")) {
       options.specPath = resolve(arg);
     } else {
@@ -79,6 +87,8 @@ async function main(): Promise<void> {
     createMockServer(parsed, {
       simulation: opts.simulation,
       overrides: opts.overrides,
+      recordDir: opts.recordDir,
+      replayDir: opts.replayDir,
     });
 
   let server = build();

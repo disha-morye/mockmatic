@@ -76,7 +76,7 @@ describe("response generator", () => {
     const responses = generateResponses(spec as any);
     expect(responses).toHaveLength(1);
     expect(responses[0].body).toBeInstanceOf(Array);
-    const item = responses[0].body[0];
+    const item = (responses[0].body as Record<string, unknown>[])[0];
     expect(typeof item.id).toBe("number");
     expect(typeof item.name).toBe("string");
   });
@@ -144,7 +144,7 @@ describe("response generator", () => {
     };
     const responses = generateResponses(spec as any);
     expect(responses).toHaveLength(1);
-    const body = responses[0].body;
+    const body = responses[0].body as Record<string, unknown>;
     expect(typeof body).toBe("object");
     expect(typeof body.userId).toBe("number");
     expect(typeof body.active).toBe("boolean");
@@ -179,7 +179,7 @@ describe("response generator", () => {
     };
     const responses = generateResponses(spec as any);
     expect(responses).toHaveLength(1);
-    const body = responses[0].body;
+    const body = responses[0].body as unknown[];
     expect(Array.isArray(body)).toBe(true);
     if (body && body.length > 0) {
       expect(typeof body[0]).toBe("string");
