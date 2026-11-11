@@ -80,7 +80,7 @@ export function generateResponses(
         return entries.flatMap(([mime, media]) => {
           const ex = (media as any)?.examples; const k = ex ? Object.keys(ex)[0] : undefined; const example = (media as any)?.example ?? (k ? ex[k]?.value : undefined);
           const schema = (media as any)?.schema as unknown;
-          const type = media?.type ?? mime;
+          const type = (media as any)?.type ?? mime;
           let body: unknown = example;
           if (body === null || body === undefined) {
             if (schema) {
